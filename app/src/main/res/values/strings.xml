@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">NudgeLoop</string>
+    <string name="nav_today">Today</string>
+    <string name="nav_streaks">Streaks</string>
+    <string name="nav_settings">Settings</string>
+    <string name="welcome_title">Never lose a streak or forget a task again</string>
+    <string name="welcome_subtitle">Persistent snooze loops, 4-way alert tones, and instant check-in links — offline or cloud synced.</string>
+    <string name="continue_offline">Start Offline (No Account)</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="action_done">Done</string>
+    <string name="action_snooze">Snooze</string>
+    <string name="action_open_site">Open Site</string>
+    <string name="empty_tasks_title">Your loop queue is clear</string>
+    <string name="empty_tasks_subtitle">Tap + or pick a smart check-in template below to start an unbreakable reminder loop.</string>
+</resources>

@@ -1,0 +1,193 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidSoundProfile(val) {
+      return val is string && val in ['BOTH_SILENT', 'FIRST_SILENT_SNOOZE_LOUD', 'FIRST_LOUD_SNOOZE_SILENT', 'BOTH_LOUD'];
+    }
+
+    function isValidPersistenceMode(val) {
+      return val is string && val in ['RE_NOTIFY', 'ESCALATE_ALARM', 'STICKY_ONGOING'];
+    }
+
+    function isValidToneSource(val) {
+      return val is string && val in ['SYSTEM_DEFAULT', 'SYSTEM_ALARM', 'APP_SOFT_CHIME', 'APP_CRISP_BELL', 'APP_URGENT_PULSE', 'CUSTOM_AUDIO_URI'];
+    }
+
+    function isValidReminderTask(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             (!('notes' in data) || data.notes == null || (data.notes is string && data.notes.size() <= 500)) &&
+             (!('checkInUrl' in data) || data.checkInUrl == null || (data.checkInUrl is string && data.checkInUrl.size() <= 500)) &&
+             (!('templateId' in data) || data.templateId == null || (data.templateId is string && data.templateId.size() <= 64)) &&
+             data.scheduleType is string && data.scheduleType in ['ONE_TIME', 'RECURRING'] &&
+             data.recurrenceValue is int && data.recurrenceValue >= 1 && data.recurrenceValue <= 1000 &&
+             data.recurrenceUnit is string && data.recurrenceUnit in ['MINUTES', 'HOURS', 'DAYS', 'WEEKS', 'MONTHS', 'YEARS'] &&
+             data.dailyTimeMinutes is int && data.dailyTimeMinutes >= 0 && data.dailyTimeMinutes <= 1439 &&
+             data.nextTriggerAtMillis is int && data.nextTriggerAtMillis >= 0 &&
+             (!('lastTriggeredAtMillis' in data) || data.lastTriggeredAtMillis == null || (data.lastTriggeredAtMillis is int && data.lastTriggeredAtMillis >= 0)) &&
+             data.active is bool &&
+             data.completed is bool &&
+             data.completionMode is string && data.completionMode in ['SINGLE_DISMISS', 'NAG_UNTIL_DONE'] &&
+             isValidPersistenceMode(data.persistenceMode) &&
+             data.snoozeValue is int && data.snoozeValue >= 1 && data.snoozeValue <= 1000 &&
+             data.snoozeUnit is string && data.snoozeUnit in ['MINUTES', 'HOURS', 'DAYS', 'WEEKS', 'MONTHS'] &&
+             data.snoozeCount is int && data.snoozeCount >= 0 && data.snoozeCount <= 100000 &&
+             isValidSoundProfile(data.soundProfile) &&
+             isValidToneSource(data.toneSource) &&
+             (!('customToneUri' in data) || data.customToneUri == null || (data.customToneUri is string && data.customToneUri.size() <= 800)) &&
+             (!('customToneLabel' in data) || data.customToneLabel == null || (data.customToneLabel is string && data.customToneLabel.size() <= 150)) &&
+             data.trackStreak is bool &&
+             data.currentStreak is int && data.currentStreak >= 0 &&
+             data.bestStreak is int && data.bestStreak >= 0 &&
+             (!('lastCompletedDayKey' in data) || data.lastCompletedDayKey == null || (data.lastCompletedDayKey is string && data.lastCompletedDayKey.size() <= 20)) &&
+             data.freezesUsedThisMonth is int && data.freezesUsedThisMonth >= 0 && data.freezesUsedThisMonth <= 100;
+    }
+
+    function isValidUserPreferences(data) {
+      return data.quietHoursEnabled is bool &&
+             data.quietStartMinutes is int && data.quietStartMinutes >= 0 && data.quietStartMinutes <= 1439 &&
+             data.quietEndMinutes is int && data.quietEndMinutes >= 0 && data.quietEndMinutes <= 1439 &&
+             data.quietBehavior is string && data.quietBehavior in ['DEFER_TO_WAKE', 'SILENT_ONLY'] &&
+             isValidSoundProfile(data.defaultSoundProfile) &&
+             isValidPersistenceMode(data.defaultPersistenceMode) &&
+             isValidToneSource(data.defaultToneSource) &&
+             (!('defaultCustomToneUri' in data) || data.defaultCustomToneUri == null || (data.defaultCustomToneUri is string && data.defaultCustomToneUri.size() <= 800)) &&
+             (!('defaultCustomToneLabel' in data) || data.defaultCustomToneLabel == null || (data.defaultCustomToneLabel is string && data.defaultCustomToneLabel.size() <= 150)) &&
+             data.streakFreezeBalance is int && data.streakFreezeBalance >= 0 && data.streakFreezeBalance <= 99 &&
+             data.themeMode is string && data.themeMode in ['SYSTEM', 'LIGHT', 'DARK'] &&
+             data.useDynamicColor is bool;
+    }
+
+    function isValidStreakLog(data) {
+      return isValidId(data.taskId) &&
+             data.dayKey is string && data.dayKey.size() >= 8 && data.dayKey.size() <= 20 &&
+             data.status is string && data.status in ['COMPLETED', 'RECOVERED_FREEZE'] &&
+             (!('note' in data) || data.note == null || (data.note is string && data.note.size() <= 250)) &&
+             data.timestampMillis is int && data.timestampMillis >= 0;
+    }
+
+    match /users/{userId} {
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         incoming().keys().hasAll([
+                           'title', 'scheduleType', 'recurrenceValue', 'recurrenceUnit',
+                           'dailyTimeMinutes', 'nextTriggerAtMillis', 'active', 'completed',
+                           'completionMode', 'persistenceMode', 'snoozeValue', 'snoozeUnit',
+                           'snoozeCount', 'soundProfile', 'toneSource', 'trackStreak',
+                           'currentStreak', 'bestStreak', 'freezesUsedThisMonth',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'title', 'notes', 'checkInUrl', 'templateId',
+                           'scheduleType', 'recurrenceValue', 'recurrenceUnit',
+                           'dailyTimeMinutes', 'nextTriggerAtMillis', 'lastTriggeredAtMillis',
+                           'active', 'completed', 'completionMode', 'persistenceMode',
+                           'snoozeValue', 'snoozeUnit', 'snoozeCount', 'soundProfile',
+                           'toneSource', 'customToneUri', 'customToneLabel',
+                           'trackStreak', 'currentStreak', 'bestStreak', 'lastCompletedDayKey',
+                           'freezesUsedThisMonth', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidReminderTask(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         isValidReminderTask(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'notes', 'checkInUrl', 'templateId',
+                           'scheduleType', 'recurrenceValue', 'recurrenceUnit',
+                           'dailyTimeMinutes', 'nextTriggerAtMillis', 'lastTriggeredAtMillis',
+                           'active', 'completed', 'completionMode', 'persistenceMode',
+                           'snoozeValue', 'snoozeUnit', 'snoozeCount', 'soundProfile',
+                           'toneSource', 'customToneUri', 'customToneLabel',
+                           'trackStreak', 'currentStreak', 'bestStreak', 'lastCompletedDayKey',
+                           'freezesUsedThisMonth', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      match /preferences/{prefId} {
+        allow get: if isOwner(userId) && prefId == 'settings';
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         prefId == 'settings' &&
+                         incoming().keys().hasAll([
+                           'quietHoursEnabled', 'quietStartMinutes', 'quietEndMinutes',
+                           'quietBehavior', 'defaultSoundProfile', 'defaultPersistenceMode',
+                           'defaultToneSource', 'streakFreezeBalance', 'themeMode',
+                           'useDynamicColor', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'quietHoursEnabled', 'quietStartMinutes', 'quietEndMinutes',
+                           'quietBehavior', 'defaultSoundProfile', 'defaultPersistenceMode',
+                           'defaultToneSource', 'defaultCustomToneUri', 'defaultCustomToneLabel',
+                           'streakFreezeBalance', 'themeMode', 'useDynamicColor', 'updatedAt'
+                         ]) &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidUserPreferences(incoming());
+
+        allow update: if isOwner(userId) &&
+                         prefId == 'settings' &&
+                         isValidUserPreferences(incoming()) &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'quietHoursEnabled', 'quietStartMinutes', 'quietEndMinutes',
+                           'quietBehavior', 'defaultSoundProfile', 'defaultPersistenceMode',
+                           'defaultToneSource', 'defaultCustomToneUri', 'defaultCustomToneLabel',
+                           'streakFreezeBalance', 'themeMode', 'useDynamicColor', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && prefId == 'settings';
+      }
+
+      match /streakLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll(['taskId', 'dayKey', 'status', 'timestampMillis', 'createdAt']) &&
+                         incoming().keys().hasOnly(['taskId', 'dayKey', 'status', 'note', 'timestampMillis', 'createdAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidStreakLog(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+    }
+  }
+}

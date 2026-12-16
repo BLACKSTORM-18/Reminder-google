@@ -1,0 +1,99 @@
+{
+  "entities": {
+    "ReminderTask": {
+      "title": "ReminderTask",
+      "description": "A recurring or one-time task with configurable snooze persistence, 4-way sound profile, custom tone, check-in URL, and streak tracking.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Task title (1..120 chars)" },
+        "notes": { "type": "string", "description": "Optional notes (0..500 chars)" },
+        "checkInUrl": { "type": "string", "description": "Optional check-in site URL (0..500 chars)" },
+        "templateId": { "type": "string", "description": "Optional smart template identifier" },
+        "scheduleType": { "type": "string", "enum": ["ONE_TIME", "RECURRING"] },
+        "recurrenceValue": { "type": "integer", "description": "Numeric recurrence interval (>= 1)" },
+        "recurrenceUnit": { "type": "string", "enum": ["MINUTES", "HOURS", "DAYS", "WEEKS", "MONTHS", "YEARS"] },
+        "dailyTimeMinutes": { "type": "integer", "description": "Minutes from midnight (0..1439) for daily/calendar schedules" },
+        "nextTriggerAtMillis": { "type": "integer", "description": "Epoch millis for next scheduled alert" },
+        "lastTriggeredAtMillis": { "type": "integer", "description": "Optional epoch millis of last trigger" },
+        "active": { "type": "boolean" },
+        "completed": { "type": "boolean" },
+        "completionMode": { "type": "string", "enum": ["SINGLE_DISMISS", "NAG_UNTIL_DONE"] },
+        "persistenceMode": { "type": "string", "enum": ["RE_NOTIFY", "ESCALATE_ALARM", "STICKY_ONGOING"] },
+        "snoozeValue": { "type": "integer", "description": "Snooze interval count (>= 1)" },
+        "snoozeUnit": { "type": "string", "enum": ["MINUTES", "HOURS", "DAYS", "WEEKS", "MONTHS"] },
+        "snoozeCount": { "type": "integer", "description": "Consecutive snooze counter (>= 0)" },
+        "soundProfile": { "type": "string", "enum": ["BOTH_SILENT", "FIRST_SILENT_SNOOZE_LOUD", "FIRST_LOUD_SNOOZE_SILENT", "BOTH_LOUD"] },
+        "toneSource": { "type": "string", "enum": ["SYSTEM_DEFAULT", "SYSTEM_ALARM", "APP_SOFT_CHIME", "APP_CRISP_BELL", "APP_URGENT_PULSE", "CUSTOM_AUDIO_URI"] },
+        "customToneUri": { "type": "string", "description": "Optional SAF audio URI" },
+        "customToneLabel": { "type": "string", "description": "Optional audio file display name" },
+        "trackStreak": { "type": "boolean" },
+        "currentStreak": { "type": "integer" },
+        "bestStreak": { "type": "integer" },
+        "lastCompletedDayKey": { "type": "string", "description": "YYYY-MM-DD of latest completion" },
+        "freezesUsedThisMonth": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "title", "scheduleType", "recurrenceValue", "recurrenceUnit",
+        "dailyTimeMinutes", "nextTriggerAtMillis", "active", "completed",
+        "completionMode", "persistenceMode", "snoozeValue", "snoozeUnit",
+        "snoozeCount", "soundProfile", "toneSource", "trackStreak",
+        "currentStreak", "bestStreak", "freezesUsedThisMonth", "createdAt", "updatedAt"
+      ]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Quiet hours, default alert preferences, streak freeze balance, and theme preferences.",
+      "type": "object",
+      "properties": {
+        "quietHoursEnabled": { "type": "boolean" },
+        "quietStartMinutes": { "type": "integer" },
+        "quietEndMinutes": { "type": "integer" },
+        "quietBehavior": { "type": "string", "enum": ["DEFER_TO_WAKE", "SILENT_ONLY"] },
+        "defaultSoundProfile": { "type": "string", "enum": ["BOTH_SILENT", "FIRST_SILENT_SNOOZE_LOUD", "FIRST_LOUD_SNOOZE_SILENT", "BOTH_LOUD"] },
+        "defaultPersistenceMode": { "type": "string", "enum": ["RE_NOTIFY", "ESCALATE_ALARM", "STICKY_ONGOING"] },
+        "defaultToneSource": { "type": "string", "enum": ["SYSTEM_DEFAULT", "SYSTEM_ALARM", "APP_SOFT_CHIME", "APP_CRISP_BELL", "APP_URGENT_PULSE", "CUSTOM_AUDIO_URI"] },
+        "defaultCustomToneUri": { "type": "string" },
+        "defaultCustomToneLabel": { "type": "string" },
+        "streakFreezeBalance": { "type": "integer" },
+        "themeMode": { "type": "string", "enum": ["SYSTEM", "LIGHT", "DARK"] },
+        "useDynamicColor": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "quietHoursEnabled", "quietStartMinutes", "quietEndMinutes", "quietBehavior",
+        "defaultSoundProfile", "defaultPersistenceMode", "defaultToneSource",
+        "streakFreezeBalance", "themeMode", "useDynamicColor", "updatedAt"
+      ]
+    },
+    "StreakLog": {
+      "title": "StreakLog",
+      "description": "Daily check-in completion or streak recovery log entry.",
+      "type": "object",
+      "properties": {
+        "taskId": { "type": "string" },
+        "dayKey": { "type": "string" },
+        "status": { "type": "string", "enum": ["COMPLETED", "RECOVERED_FREEZE"] },
+        "note": { "type": "string" },
+        "timestampMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" }
+      },
+      "required": ["taskId", "dayKey", "status", "timestampMillis", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/ReminderTask" },
+      "description": "User-owned recurring and one-time reminder tasks."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "User quiet hours, alert defaults, and streak freeze balance."
+    },
+    "/users/{userId}/streakLogs/{logId}": {
+      "schema": { "$ref": "#/entities/StreakLog" },
+      "description": "Per-user streak completion and recovery log entries."
+    }
+  }
+}

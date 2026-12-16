@@ -1,0 +1,6 @@
+{
+  "name": "NudgeLoop",
+  "description": "Persistent recurring and one-time reminder app with customizable snooze loops, 4-way sound profiles, custom tones, streak recovery, offline mode, manual JSON backup, and optional Google Sign-In cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
